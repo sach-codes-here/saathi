@@ -25,6 +25,41 @@ Try loan `LN-24001`, date of birth 14 March 1991. A second call on the same loan
 
 The `closed` model needs `CLOSED_MODEL`, `CLOSED_BASE_URL` and `CLOSED_API_KEY` (any OpenAI-compatible endpoint).
 
+## Voice
+
+```bash
+.venv/bin/python -m voice.bot                # browser client at http://localhost:7860, Exotel websocket at /ws
+.venv/bin/python -m voice.bot -t exotel      # Exotel only
+SAATHI_LANGUAGE=Tamil .venv/bin/python -m voice.bot
+.venv/bin/python -m voice.local              # terminal mic and speakers; needs brew install portaudio && pip install pyaudio
+```
+
+Pipeline: Saaras v3 STT, Sarvam-105B with the same tools and dispatch as the text loop, Bulbul v4 TTS, Silero VAD for barge-in. The bot re-prompts after 8 s of silence and hangs up after two re-prompts. It switches voice when the caller speaks two confident utterances in another language.
+
+Every call writes `runs/calls/<id>.jsonl`: tool calls with results, time to first audio per turn, the full transcript, and a summary with p50/p95 latency and speech cost.
+
+### Fake phone call
+
+`voice/phone_sim.py` dials the bot the way Exotel does (8 kHz PCM over the websocket), speaking lines synthesized with Bulbul:
+
+```bash
+.venv/bin/python -m voice.phone_sim \
+  --line "Haan namaste, mera loan id LN-24001 hai" \
+  --line "Meri date of birth chaudah March unnees sau ikyaanve hai" \
+  --line "Mera EMI kitna baaki hai?"
+```
+
+It prints time to first audio per turn and saves the bot's audio as a WAV. Add `--barge-in` to talk over the bot.
+
+### Exotel
+
+1. Run the bot: `.venv/bin/python -m voice.bot -t exotel`.
+2. Expose it: `cloudflared tunnel --url http://localhost:7860` (or `ngrok http 7860`). Note the `https://<host>` it prints.
+3. In the Exotel dashboard, open App Bazaar, create a flow, and add a **Voicebot** applet with URL `wss://<host>/ws`. Attach the flow to an ExoPhone.
+4. Call the ExoPhone. The runner recognizes Exotel's `start` event and uses Pipecat's `ExotelFrameSerializer` at 8 kHz.
+
+The `/ws` endpoint has no authentication: anyone with the tunnel URL can open a call and spend API credit. That is fine for a dev tunnel. Before a public number, put it behind a reverse proxy or firewall that only admits Exotel's egress IPs. Pipecat's own options don't fit: `--allowed-origins` rejects connections without an `Origin` header, which includes Exotel's, and `--ws-auth token` issues single-use tokens through `POST /start`, which a static applet URL cannot call.
+
 ## Evals
 
 ```bash

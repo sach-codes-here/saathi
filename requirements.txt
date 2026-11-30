@@ -1,5 +1,11 @@
 sarvamai==0.1.39
 truststore==0.10.5
 pytest==8.4.2
+sounddevice==0.5.6
+numpy==2.5.4
 pyyaml==6.0.3
 openai==3.50.0
+# No [sarvam] extra: it pins sarvamai==0.1.28, which lacks completions_v2 and realtime STT.
+pipecat-ai[silero,webrtc,runner]==1.16.0
+fastapi==0.162.5
+uvicorn==0.54.0
