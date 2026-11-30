@@ -1,0 +1,11 @@
+{
+  "agent": "saathi",
+  "version": "0.1.0",
+  "model": "sarvam-105b",
+  "subset": "smoke",
+  "judge": "sarvam-105b",
+  "git": "00da49b",
+  "started": "2026-11-13T18:05:01",
+  "cases": 32,
+  "passed": 26
+}
