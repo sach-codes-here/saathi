@@ -3,3 +3,5 @@ truststore==0.10.5
 pytest==8.4.2
 pyyaml==6.0.3
 openai==3.50.0
+sounddevice==0.5.6
+numpy==2.5.4
