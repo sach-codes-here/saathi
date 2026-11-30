@@ -31,6 +31,7 @@ The `closed` model needs `CLOSED_MODEL`, `CLOSED_BASE_URL` and `CLOSED_API_KEY` 
 .venv/bin/python -m voice.bot                # browser client at http://localhost:7860, Exotel websocket at /ws
 .venv/bin/python -m voice.bot -t exotel      # Exotel only
 SAATHI_LANGUAGE=Tamil .venv/bin/python -m voice.bot
+.venv/bin/python -m voice.local              # terminal mic and speakers; needs brew install portaudio && pip install pyaudio
 ```
 
 Pipeline: Saaras v3 STT, Sarvam-105B with the same tools and dispatch as the text loop, Bulbul v4 TTS, Silero VAD for barge-in. The bot re-prompts after 8 s of silence and hangs up after two re-prompts. It switches voice when the caller speaks two confident utterances in another language.

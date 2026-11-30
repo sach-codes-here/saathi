@@ -31,6 +31,7 @@ from pipecat.services.sarvam.stt import SarvamSTTService
 from pipecat.services.sarvam.tts import SarvamTTSService
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams
+from pipecat.turns.user_mute import AlwaysUserMuteStrategy
 from pipecat.workers.runner import WorkerRunner
 
 from agent.config import AgentConfig, load_config
@@ -219,6 +220,9 @@ async def run_bot(transport, transport_name: str, config: AgentConfig) -> None:
         user_params=LLMUserAggregatorParams(
             vad_analyzer=SileroVADAnalyzer(),
             user_idle_timeout=config.voice.idle_timeout_s,
+            # A local mic has no echo cancellation and hears the bot, which then interrupts itself;
+            # shortcut: this turns barge-in off on local runs, use headphones + remove it to test barge-in.
+            user_mute_strategies=[AlwaysUserMuteStrategy()] if transport_name == "local" else [],
         ),
     )
     pipeline = Pipeline([
@@ -274,6 +278,9 @@ async def run_bot(transport, transport_name: str, config: AgentConfig) -> None:
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         await runner.cancel()
+
+    if transport_name == "local":  # no client connects to a local mic, so greet right away
+        await worker.queue_frames([TTSSpeakFrame(voice.greeting)])
 
     try:
         await runner.run()
