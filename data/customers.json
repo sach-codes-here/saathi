@@ -1,0 +1,162 @@
+[
+  {
+    "name": "Ananya Sharma",
+    "loan_id": "LN-24001",
+    "emi_amount": 4250,
+    "due_date": "2026-10-05",
+    "days_overdue": 23,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Rohan Mehta",
+    "loan_id": "LN-24002",
+    "emi_amount": 8750,
+    "due_date": "2026-11-05",
+    "days_overdue": 0,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Kavitha Raman",
+    "loan_id": "LN-24003",
+    "emi_amount": 3100,
+    "due_date": "2026-09-28",
+    "days_overdue": 30,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Imran Qureshi",
+    "loan_id": "LN-24004",
+    "emi_amount": 15200,
+    "due_date": "2026-10-28",
+    "days_overdue": 0,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Priya Nair",
+    "loan_id": "LN-24005",
+    "emi_amount": 5600,
+    "due_date": "2026-10-18",
+    "days_overdue": 10,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Senthil Kumar",
+    "loan_id": "LN-24006",
+    "emi_amount": 2200,
+    "due_date": "2026-08-15",
+    "days_overdue": 74,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Neha Gupta",
+    "loan_id": "LN-24007",
+    "emi_amount": 9800,
+    "due_date": "2026-11-12",
+    "days_overdue": 0,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Arjun Desai",
+    "loan_id": "LN-24008",
+    "emi_amount": 6400,
+    "due_date": "2026-10-21",
+    "days_overdue": 7,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Pooja Yadav",
+    "loan_id": "LN-24009",
+    "emi_amount": 18750,
+    "due_date": "2026-07-28",
+    "days_overdue": 92,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Lakshmi Subramanian",
+    "loan_id": "LN-24010",
+    "emi_amount": 3500,
+    "due_date": "2026-10-01",
+    "days_overdue": 27,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Daniel Fernandes",
+    "loan_id": "LN-24011",
+    "emi_amount": 7200,
+    "due_date": "2026-11-02",
+    "days_overdue": 0,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Aisha Khan",
+    "loan_id": "LN-24012",
+    "emi_amount": 4100,
+    "due_date": "2026-10-14",
+    "days_overdue": 14,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Murugan Selvam",
+    "loan_id": "LN-24013",
+    "emi_amount": 12500,
+    "due_date": "2026-09-10",
+    "days_overdue": 48,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Vikram Singh",
+    "loan_id": "LN-24014",
+    "emi_amount": 2800,
+    "due_date": "2026-10-25",
+    "days_overdue": 3,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Meera Iyer",
+    "loan_id": "LN-24015",
+    "emi_amount": 9100,
+    "due_date": "2026-11-20",
+    "days_overdue": 0,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Divya Krishnan",
+    "loan_id": "LN-24016",
+    "emi_amount": 5300,
+    "due_date": "2026-06-28",
+    "days_overdue": 122,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Rahul Verma",
+    "loan_id": "LN-24017",
+    "emi_amount": 7600,
+    "due_date": "2026-10-10",
+    "days_overdue": 18,
+    "preferred_language": "Hindi"
+  },
+  {
+    "name": "Sara D'Souza",
+    "loan_id": "LN-24018",
+    "emi_amount": 11400,
+    "due_date": "2026-09-20",
+    "days_overdue": 38,
+    "preferred_language": "English"
+  },
+  {
+    "name": "Karthik Pandian",
+    "loan_id": "LN-24019",
+    "emi_amount": 3900,
+    "due_date": "2026-10-28",
+    "days_overdue": 0,
+    "preferred_language": "Tamil"
+  },
+  {
+    "name": "Sunita Devi",
+    "loan_id": "LN-24020",
+    "emi_amount": 6800,
+    "due_date": "2026-08-30",
+    "days_overdue": 59,
+    "preferred_language": "Hindi"
+  }
+]

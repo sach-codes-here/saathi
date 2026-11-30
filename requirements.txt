@@ -1,0 +1,3 @@
+sarvamai==0.1.39
+truststore==0.10.5
+pytest==8.4.2

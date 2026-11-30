@@ -1,0 +1,2 @@
+Saathi: a multilingual voice agent for loan and EMI servicing, built on Sarvam's own APIs.
+it checks EMIs, records payment promises and raises tickets; it never gives loan advice or shares another person’s data.
