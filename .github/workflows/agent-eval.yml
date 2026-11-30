@@ -1,0 +1,105 @@
+name: agent-eval
+
+on:
+  pull_request:
+    paths:
+      - "agents/**"
+      - "agent/**"
+      - "tools/**"
+      - "voice/**"
+      - "scenarios/**"
+      - "evals/**"
+      - "data/**"
+      - "requirements.txt"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: agent-eval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+      MAX_REGRESSIONS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Check for API key
+        id: key
+        run: |
+          if [ -z "$SARVAM_API_KEY" ]; then
+            echo "::notice::SARVAM_API_KEY is not available (fork PR or missing secret); skipping the live eval."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Smoke eval on this PR
+        if: steps.key.outputs.present == 'true'
+        run: python -m evals.run --subset smoke --out runs/head
+
+      - name: Smoke eval on the base branch
+        if: steps.key.outputs.present == 'true'
+        run: |
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          if [ -f ../base/evals/run.py ]; then
+            (cd ../base && pip install -q -r requirements.txt && python -m evals.run --subset smoke --out "$GITHUB_WORKSPACE/runs/base")
+          else
+            echo "::notice::Base branch has no eval harness; comparing against the committed evals/baseline."
+            mkdir -p runs/base && cp evals/baseline/results.jsonl runs/base/
+          fi
+
+      - name: Diff
+        id: diff
+        if: steps.key.outputs.present == 'true'
+        run: |
+          set +e
+          python -m evals.diff runs/base runs/head --max-regressions "$MAX_REGRESSIONS" > diff.md
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          {
+            echo
+            echo "<details><summary>Full report for this PR</summary>"
+            echo
+            cat runs/head/report.md
+            echo
+            echo "</details>"
+          } >> diff.md
+          cat diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the PR
+        if: steps.key.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --body-file diff.md --edit-last || gh pr comment "$PR" --body-file diff.md
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.present == 'true'
+        with:
+          name: eval-runs
+          path: runs/
+
+      - name: Fail on regressions
+        if: steps.key.outputs.present == 'true' && steps.diff.outputs.status != '0'
+        run: |
+          echo "More than $MAX_REGRESSIONS cases regressed against ${{ github.base_ref }}; see the PR comment."
+          exit 1

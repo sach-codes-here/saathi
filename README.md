@@ -38,3 +38,14 @@ Each case is a simulated caller (an LLM playing a persona) talking to the agent.
 
 `evals/baseline/` is the committed v0.1.0 run: 26/32 smoke cases pass.
 
+## CI and rollback
+
+`.github/workflows/agent-eval.yml` runs on PRs that touch the agent, tools, voice, scenarios, evals or data. It runs the unit tests, then the smoke eval on the PR and on the base branch, posts the case-by-case diff as a PR comment, and fails when more than two cases regress. It needs a `SARVAM_API_KEY` repository secret. Without one (for example on fork PRs), only the unit tests run.
+
+Tag each shipped config, and roll back by tag:
+
+```bash
+git tag saathi-v0.1.0 && git push --tags
+scripts/rollback.sh                  # list release tags
+scripts/rollback.sh saathi-v0.1.0    # restore agents/saathi.yaml from the tag, validate, commit
+```
