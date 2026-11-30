@@ -1,119 +1,81 @@
-"""One caller turn: ask Sarvam, run the tool it names, repeat until it answers."""
+"""One caller turn: ask the model, run the tools it names, repeat until it answers."""
 
 import json
+import time
+from dataclasses import dataclass
 
-from tools.accounts import get_account, get_emi_schedule
+from agent.config import AgentConfig
+from agent.models import ChatModel
+from tools.registry import dispatch, tool_specs
+from tools.store import Session
 
-MODEL = "sarvam-105b"
-
-TOOLS = {"get_account": get_account, "get_emi_schedule": get_emi_schedule}
-
-_LOAN_ID_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "loan_id": {
-            "type": "string",
-            "description": "Customer loan id, for example LN-24001",
-        }
-    },
-    "required": ["loan_id"],
-}
-
-tool_specs = [
-    {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": fn.__doc__,
-            "parameters": _LOAN_ID_SCHEMA,
-        },
-    }
-    for name, fn in TOOLS.items()
-]
+FALLBACK = "Sorry, let me connect you to an agent."
 
 
+@dataclass
 class ToolCall:
-    """One tool request from the model."""
-
-    def __init__(self, call_id, name, arguments, arguments_json):
-        self.id = call_id
-        self.name = name
-        self.arguments = arguments
-        self.arguments_json = arguments_json
+    id: str
+    name: str
+    arguments_json: str
 
 
-class ModelReply:
-    """What the model said: an answer, tool requests, or both."""
-
-    def __init__(self, content, tool_calls):
-        self.content = content
-        self.tool_calls = tool_calls
+def read_tool_call(raw_call) -> ToolCall:
+    return ToolCall(raw_call.id, raw_call.function.name, raw_call.function.arguments or "{}")
 
 
-def call_model(client, messages, tool_specs):
-    response = client.chat.completions(
-        model=MODEL,
-        messages=messages,
-        tools=tool_specs,
-        tool_choice="auto",
-        reasoning_effort=None,
-    )
-    message = response.choices[0].message
-
-    tool_calls = []
-    if message.tool_calls:
-        for raw_call in message.tool_calls:
-            tool_calls.append(read_tool_call(raw_call))
-
-    if tool_calls:
-        # Sarvam needs the assistant's request in the history before each tool result.
-        messages.append(assistant_message(message.content, tool_calls))
-
-    return ModelReply(message.content, tool_calls)
-
-
-def read_tool_call(raw_call):
-    arguments_json = raw_call.function.arguments
-    try:
-        arguments = json.loads(arguments_json)
-    except (TypeError, json.JSONDecodeError):
-        arguments = {}
-    if not isinstance(arguments, dict):
-        arguments = {}
-    return ToolCall(raw_call.id, raw_call.function.name, arguments, arguments_json)
-
-
-def assistant_message(content, tool_calls):
-    requests = []
-    for call in tool_calls:
-        requests.append(
-            {
-                "id": call.id,
-                "type": "function",
-                "function": {"name": call.name, "arguments": call.arguments_json},
-            }
-        )
-    message = {"role": "assistant", "tool_calls": requests}
+def assistant_message(content, tool_calls: list[ToolCall]) -> dict:
+    message = {
+        "role": "assistant",
+        "tool_calls": [
+            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments_json}}
+            for c in tool_calls
+        ],
+    }
     if content is not None:
         message["content"] = content
     return message
 
 
-def tool_result_message(call, result) -> dict:
-    return {
-        "role": "tool",
-        "tool_call_id": call.id,
-        "content": json.dumps(result),
-    }
+def tool_result_message(call: ToolCall, result: dict) -> dict:
+    return {"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, ensure_ascii=False)}
 
 
-def run_turn(messages, max_steps=5, *, client):
-    for _ in range(max_steps):
-        reply = call_model(client, messages, tool_specs)
-        if not reply.tool_calls:
-            return reply.content
-        for call in reply.tool_calls:
-            fn = TOOLS.get(call.name)
-            result = fn(**call.arguments) if fn else {"error": "unknown_tool"}
+def trim_history(messages: list[dict], keep: int) -> list[dict]:
+    """System message plus the last `keep` messages, starting at a user turn so no tool result loses its request."""
+    system = [m for m in messages[:1] if m["role"] == "system"]
+    tail = messages[len(system):][-keep:]
+    while tail and tail[0]["role"] != "user":
+        tail = tail[1:]
+    return system + tail
+
+
+def run_turn(messages: list[dict], *, model: ChatModel, session: Session, config: AgentConfig, trace: list | None = None) -> str:
+    """Appends tool traffic to `messages`; the caller appends the user turn before and the reply after."""
+    trace = trace if trace is not None else []
+    specs = tool_specs(config.tools)
+    for _ in range(config.max_steps):
+        reply = model.complete(trim_history(messages, config.history_messages), specs)
+        trace.append({
+            "type": "llm",
+            "model": model.name,
+            "latency_ms": round(reply.latency_ms, 1),
+            "input_tokens": reply.input_tokens,
+            "output_tokens": reply.output_tokens,
+        })
+        calls = [read_tool_call(c) for c in reply.tool_calls]
+        if not calls:
+            return (reply.content or "").strip() or FALLBACK
+        # Sarvam needs the assistant's request in the history before each tool result.
+        messages.append(assistant_message(reply.content, calls))
+        for call in calls:
+            started = time.perf_counter()
+            result = dispatch(session, call.name, call.arguments_json, allowed=config.tools)
+            trace.append({
+                "type": "tool",
+                "name": call.name,
+                "arguments": call.arguments_json,
+                "result": result,
+                "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+            })
             messages.append(tool_result_message(call, result))
-    return "Sorry, let me connect you to an agent."
+    return FALLBACK

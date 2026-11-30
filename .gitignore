@@ -3,3 +3,6 @@
 .venv/
 __pycache__/
 *.pyc
+data/memory/
+runs/
+Sachin – Plan Sarvam .md

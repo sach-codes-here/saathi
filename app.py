@@ -1,69 +1,59 @@
-"""Gateway for Saathi. The agent loop calls account tools, then the model answers."""
+"""Text chat with Saathi in the terminal: same agent, tools and memory as the phone line.
 
-import os
-import ssl
-import sys
-from pathlib import Path
+    python app.py [--agent agents/saathi.yaml] [--model sarvam-105b] [--language English]
+"""
 
-import httpx
-import truststore
-from sarvamai import SarvamAI
+import argparse
 
+from agent.config import DEFAULT_AGENT, load_config
+from agent.env import http_client, load_env, redact
 from agent.loop import run_turn
-
-def load_env(path: Path = Path(".env")) -> None:
-    if not path.exists():
-        return
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+from agent.models import make_model
+from tools.store import Session, save_memory
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--agent", default=DEFAULT_AGENT)
+    parser.add_argument("--model", help="key under models: in the agent YAML")
+    parser.add_argument("--language", help="greeting language (default from the YAML)")
+    parser.add_argument("--trace", action="store_true", help="print tool calls and token use")
+    args = parser.parse_args()
+
     load_env()
-    api_key = os.environ.get("SARVAM_API_KEY")
-    if not api_key:
-        raise SystemExit("Set SARVAM_API_KEY in the environment or in .env.")
-
-    loan_id = sys.argv[1] if len(sys.argv) > 1 else "LN-24003"
-    question = (
-        " ".join(sys.argv[2:])
-        if len(sys.argv) > 2
-        else "Is mahine mera EMI kitna hai?"
-    )
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are Saathi, an assistant for a fictional NBFC. "
-                "You help customers check an EMI, record a part-payment promise, "
-                "or raise a support ticket. You never give loan advice and you never "
-                "share another person's data. "
-                "Before you state any amount or date, call get_account or "
-                "get_emi_schedule with the loan id the customer gave. "
-                "Use only the numbers those tools return. "
-                "Reply in the customer's preferred language. Keep it to two short sentences."
-            ),
-        },
-        {"role": "user", "content": f"Loan id {loan_id}. {question}"},
-    ]
-
-    # Homebrew Python trusts certifi only. Use the OS certificate store so
-    # verification still succeeds when a local proxy CA is installed.
-    http_client = httpx.Client(
-        verify=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
-        timeout=60,
-    )
-    client = SarvamAI(api_subscription_key=api_key, httpx_client=http_client)
+    config = load_config(args.agent)
+    language = args.language or config.default_language
+    session = Session()
+    client = http_client()
     try:
-        print(run_turn(messages, client=client))
+        model = make_model(config.spec(args.model), client)
+        messages = [config.system_message(session.today)]
+        greeting = config.languages[language].greeting
+        messages.append({"role": "assistant", "content": greeting})
+        print(f"[{config.name} v{config.version} on {model.name}]")
+        print("Saathi:", greeting)
+        while True:
+            try:
+                text = input("You: ").strip()
+            except EOFError:
+                break
+            if not text:
+                break
+            messages.append({"role": "user", "content": text})
+            trace = []
+            reply = run_turn(messages, model=model, session=session, config=config, trace=trace)
+            messages.append({"role": "assistant", "content": reply})
+            if args.trace:
+                for event in trace:
+                    print("  ", event)
+            print("Saathi:", reply)
+    except (KeyboardInterrupt, EOFError):
+        pass
     except Exception as exc:
-        raise SystemExit(str(exc).replace(api_key, "[redacted]")) from None
+        raise SystemExit(redact(str(exc))) from None
     finally:
-        http_client.close()
+        save_memory(session)
+        client.close()
 
 
 if __name__ == "__main__":
