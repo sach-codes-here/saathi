@@ -32,7 +32,7 @@ class LoanArgs(_Args):
 
 
 class VerifyCustomerArgs(LoanArgs):
-    dob: dt.date = Field(description="Date of birth the caller gave, as YYYY-MM-DD")
+    dob: dt.date = Field(description="Date of birth the caller said, in any words or language, converted by you to YYYY-MM-DD. Never ask the caller for this format.")
 
 
 class PromiseToPayArgs(LoanArgs):
